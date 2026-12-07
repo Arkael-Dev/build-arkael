@@ -505,6 +505,15 @@ if susfs_included; then
     else
       log "SUSFS patches already applied (ReSukiSU & SUSFS method), skipping duplicate."
     fi
+
+    # Fix: SUSFS kallsyms hunk #1 (declaration of ksu_susfs_symbol_hide)
+    # can fail to apply on GKI 5.10 when usage() was already touched by
+    # an earlier patch, while hunks #3/#4 still land and leave the symbol
+    # used-but-undeclared -> "error: use of undeclared identifier".
+    if grep -q "ksu_susfs_symbol_hide" scripts/kallsyms.c 2>/dev/null && ! grep -q "static int ksu_susfs_symbol_hide;" scripts/kallsyms.c; then
+      log "Fixing missing ksu_susfs_symbol_hide declaration in scripts/kallsyms.c..."
+      sed -i '/^static void usage(void)$/i static int ksu_susfs_symbol_hide;' scripts/kallsyms.c
+    fi
     
     if [ $(echo "$LINUX_VERSION_CODE" | head -c4) -eq 6630 ]; then
       patch -p1 < $KERNEL_PATCHES/susfs/namespace.c_fix.patch || true
